@@ -13,9 +13,6 @@ pip install -e .
 ```python
 from bEAM import InforEAM
 
-# Initialise with your EAM credentials
-client = InforEAM("your_username", "your_password")
-
 # Get equipment information using the context manager
 with InforEAM("username", "password") as client:
     equipment = client.get_equipment("HCCWOHP809-H3000011")
@@ -38,21 +35,8 @@ Creates a new InforEAM client.
 
 - `get_equipment(equipment_code: str)` - Get equipment by code
 - `filter_equipment_info(info: dict)` - Filter equipment data to relevant fields
-- `close()` - Close the HTTP client
+- `close()` - Close the HTTP client (If not using the context manager)
 
 ## Examples
 
 See `examples/basic_usage.py` for a complete example.
-
-## Development
-
-```bash
-# Install dev dependencies
-pip install -e .[dev]
-
-# Run tests
-make test
-
-# Format code
-make format
-```
