@@ -72,6 +72,8 @@ with InforEAM("username", "password") as client:
 - `update_equipment_status(equipment_code: str, status: str)` - Update the statusDesc of the equipment
 - `update_equipment_outOfService(equipment_code: str, out_of_service: bool)` - Update the outOfService status (boolean) of the equipment
 - `update_equipment_position(equipment_code: str, position_code: str)` - Update the hierarchyPositionCode of the equipment
+- `update_equipment_custom(equipment_code: str, custom_fields: list[dict])` - Update a singular asset with multiple fields.
+- `bulk_update_equipment(equipment_codes: list[str], update: dict)` - Update multiple fields to multiple assets.
 
 ## DATA MANIPULATION
 - `filter_equipment_info(info: EquipmentData) -> dict[str, str]` - Filter equipment data to relevant fields
