@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import TYPE_CHECKING, Self
 
 import httpx
@@ -116,10 +117,7 @@ class InforEAM:
 
 
     def bulk_get_equipment(self: Self, equipment_codes: list[str]) -> list[EquipmentData]:
-        """Get equipment information for multiple equipment codes using the bulk API.
-        
-        Uses the /list/ endpoint to retrieve multiple equipment records in a single request.
-        """
+        """Get equipment information for multiple equipment codes using the bulk API."""
         if not equipment_codes:
             raise ValueError("equipment_codes must be a list of equipment codes.")
             
@@ -151,6 +149,154 @@ class InforEAM:
             
         except Exception as e:
             logger.error("Failed to bulk get equipment: %s", e)
+            raise
+
+
+    ## SEARCH METHODS
+
+
+    def search_equipment_by_model(self: Self, model: str, limit: int = 1, sort_desc: bool = True) -> list[EquipmentData]:
+        """Search for equipment by model name."""
+        if not self.authenticated:
+            raise ValueError("Authentication required for search operations.")
+            
+        grid_url = "https://cmmsx.cern.ch/WSHub/REST/apis/grids/OSOBJA/data"
+        
+        grid_request = {
+            "rowCount": limit,
+            "gridFilter": [{
+                "fieldName": "model",
+                "operator": "EQUALS",
+                "fieldValue": model,
+            }],
+            "gridSort": [{
+                "sortBy": "equipmentno",
+                "sortType": "DESC" if sort_desc else "ASC",
+            }],
+        }
+        
+        try:
+            response = self.client.post(grid_url, json=grid_request)
+            response.raise_for_status()
+            response_data = response.json()
+            
+            logger.debug("Search by model response: %s", response_data)
+            
+            if "data" not in response_data:
+                logger.warning("No equipment found with model: %s", model)
+                return []
+                
+            results = response_data["data"]
+            if not results:
+                logger.warning("No equipment found with model: %s", model)
+                return []
+                
+            equipment_list = []
+            for item in results:
+                equipment_code = item.get("equipmentno", "")
+                if equipment_code:
+                    equipment_data = self.get_equipment(equipment_code)
+                    equipment_list.append(equipment_data)
+            
+            logger.info("Found %d equipment with model: %s", len(equipment_list), model)
+            return equipment_list
+            
+        except httpx.HTTPStatusError as e:
+            logger.error("Failed to search equipment by model: %s", e)
+            if e.response is not None:
+                logger.error("Response content: %s", e.response.text)
+            raise
+        except Exception as e:
+            logger.error("Error searching equipment by model: %s", e)
+            raise
+
+
+    def get_latest_asset_by_model(self: Self, model: str) -> EquipmentData:
+        """Get the most recently created asset with the specified model."""
+        results = self.search_equipment_by_model(model, limit=1, sort_desc=True)
+        
+        if not results:
+            raise ValueError(f"No asset with model '{model}' exists yet. "
+                           "An initial asset needs to be manually created first.")
+        
+        return results[0]
+
+
+    def generate_incremented_code(self: Self, base_code: str) -> str:
+        """Generate a new incremented asset code based on the base code."""
+        ending_digits_pattern = r"^(.+?)(\d+)$"
+        
+        match = re.match(ending_digits_pattern, base_code)
+        if not match:
+            raise ValueError(f"The asset code '{base_code}' does not end in "
+                           "a number, making it impossible to increment.")
+
+        prefix = match.group(1)
+        ending_digits = match.group(2)
+        
+        incremented_number = int(ending_digits) + 1
+        new_ending = str(incremented_number).zfill(len(ending_digits))
+        
+        return prefix + new_ending
+
+
+    def get_next_asset_code_by_model(self: Self, model: str) -> str:
+        """Get the next available asset code for a given model."""
+        latest_asset = self.get_latest_asset_by_model(model)
+        latest_code = latest_asset["code"]
+        return self.generate_incremented_code(latest_code)
+
+
+    def search_equipment_by_hostname(self: Self, hostname: str) -> EquipmentData:
+        """Search for equipment by hostname."""
+        if not self.authenticated:
+            raise ValueError("Authentication required for search operations.")
+            
+        grid_url = "https://cmmsx.cern.ch/WSHub/REST/apis/grids/OSOBJA/data"
+        
+        grid_request = {
+            "rowCount": 2,
+            "params": {
+                "fields": "alias",
+            },
+            "gridFilter": [{
+                "fieldName": "position",  # For console
+                "operator": "EQUALS",
+                "fieldValue": hostname,
+                "joiner": "OR",
+            }, {
+                "fieldName": "alias",  # For servers
+                "operator": "EQUALS",
+                "fieldValue": hostname,
+                "joiner": "OR",
+            }],
+        }
+        
+        try:
+            response = self.client.post(grid_url, json=grid_request)
+            response.raise_for_status()
+            response_data = response.json()
+            
+            logger.debug("Search by hostname response: %s", response_data)
+            
+            results = response_data.get("data", [])
+            
+            if len(results) > 1:
+                raise ValueError(f"More than one asset found with hostname '{hostname}'.")
+            
+            if not results:
+                raise ValueError(f"No asset with hostname '{hostname}' found.")
+            
+            equipment_code = results[0]["equipmentno"]
+            return self.get_equipment(equipment_code)
+            
+        except httpx.HTTPStatusError as e:
+            logger.error("Failed to search equipment by hostname: %s", e)
+            if e.response is not None:
+                logger.error("Response content: %s", e.response.text)
+            raise
+        except Exception as e:
+            logger.error("Error searching equipment by hostname: %s", e)
             raise
 
 

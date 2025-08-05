@@ -44,6 +44,13 @@ with InforEAM("username", "password") as client:
     # Update equipment
     client.update_equipment_description("ASSET-CODE", "Updated description")
     client.update_equipment_hostname("ASSET-CODE", "new-hostname")
+
+    # Search for equipment
+    equipment = client.search_equipment_by_hostname("new-hostname")
+    results = client.search_equipment_by_model("HP ELITEDESK 800 G9 DESKTOP MI", limit=5)
+    
+    ###### Returns "ITEM-2" ######
+    client.generate_incremented_code("ITEM-1") == "ITEM-2"
     
     # Make asset out of service
     client.update_equipment_outOfService("ASSET-CODE", True)
@@ -83,11 +90,16 @@ with InforEAM("username", "password") as client:
 - `update_equipment_custom(equipment_code: str, custom_fields: list[dict])` - Update a singular asset with multiple fields.
 - `bulk_update_equipment(equipment_codes: list[str], update: dict)` - Update multiple fields to multiple assets.
 
+## SEARCH
+
+- `search_equipment_by_model(model: str, limit: int = 1, sort_desc: bool = True) -> list[EquipmentData]` - Search for equipment by model name
+- `get_latest_asset_by_model(model: str) -> EquipmentData` - Get the most recently created asset with the specified model
+- `generate_incremented_code(base_code: str) -> str` - Generate a new incremented asset code based on the base code
+- `get_next_asset_code_by_model(model: str) -> str` - Get the next available asset code for a given model
+- `search_equipment_by_hostname(hostname: str) -> EquipmentData` - Search for equipment by hostname (searches both position and alias fields)
+
 ## DATA MANIPULATION
 
 - `filter_equipment_info(info: EquipmentData) -> dict[str, str]` - Filter equipment data to relevant fields
 - `filter_bulk_equipment_info(bulk_info: list[EquipmentData]) -> list[dict[str, str]]` - Filter bulk equipment data from the bulk_get_equipment method
 
-## Examples
-
-See `examples/basic_usage.py` for a complete example.
