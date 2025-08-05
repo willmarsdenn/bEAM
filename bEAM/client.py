@@ -277,38 +277,19 @@ class InforEAM:
             logger.error("Failed to update equipment position: %s", e)
             raise
 
-
-
-
-    ## DELETE METHODS
-
-
-
-
-    def delete_equipment(self: Self, equipment_code: str) -> None:
-        """Delete the equipment/asset by the equipment code."""
+    def bulk_update_equipment(self: Self, equipment_codes: list[str], update: dict) -> None:
+        """Bulk update equipment: applies the same update body to all equipment codes."""
         try:
-            if not isinstance(equipment_code, str):
-                raise ValueError("equipment_code must be a string.")
-            response = self.client.delete(f"{equipment_code}")
-            logger.debug("Deleting equipment: %s", equipment_code)
-            response.raise_for_status()
-            logger.info("Equipment deleted successfully.")
-        except ValueError as e:
-            logger.error("Invalid input for delete_equipment: %s", e)
-            raise
-        
+            if not isinstance(equipment_codes, list) or not isinstance(update, dict):
+                raise ValueError("equipment_codes must be a list and update must be a dictionary.")
 
-    def bulk_delete_equipment(self: Self, equipment_codes: list[str]) -> None:
-        """Bulk delete equipment by a list of equipment codes."""
-        try:
-            if not isinstance(equipment_codes, list):
-                raise ValueError("equipment_codes must be a list of strings.")
             for code in equipment_codes:
-                self.delete_equipment(code)
-            logger.info("Bulk delete completed for %d equipment codes.", len(equipment_codes))
+                self.client.put(f"{code}", json=update)
+                logger.info("Bulk updating equipment: %s with data: %s", code, update)
+
+            logger.info("Bulk update completed for %d equipment codes.", len(equipment_codes))
         except ValueError as e:
-            logger.error("Invalid input for bulk_delete_equipment: %s", e)
+            logger.error("Invalid input for bulk_update_equipment: %s", e)
             raise
 
 
@@ -335,7 +316,6 @@ class InforEAM:
             response.raise_for_status()
             response_data = response.json()
             logger.debug("Creating equipment with response: %s", response_data)
-            # API returns the equipment code in the "data" field
             return response_data.get("data", response_data)
         except httpx.HTTPStatusError as e:
             logger.error("Failed to create equipment: %s", e)

@@ -27,5 +27,5 @@ with InforEAM("username", "password") as client:
     client.update_equipment_description("ASSET-CODE", "Updated description")
     client.update_equipment_hostname("ASSET-CODE", "new-hostname")
     
-    # Delete equipment
-    client.delete_equipment("ASSET-CODE")
+    # Make asset out of service
+    client.update_equipment_outOfService("ASSET-CODE", True)

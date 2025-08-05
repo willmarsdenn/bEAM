@@ -2,7 +2,7 @@
 
 A simple Python library for InforEAM equipment operations at CERN, hopefully used alongside LandyBee.
 
-***DELETE METHODS DO NOT WORK AT THE MOMENT TO MY KNOWLEDGE DUE TO MY LACK OF PERMISSIONS*** 
+***Please ensure you set any test assets to out of service*** 
 
 Any questions or feedback (william.edward.marsden@cern.ch) or (will.marsden@stfc.ac.uk)
 
@@ -45,8 +45,8 @@ with InforEAM("username", "password") as client:
     client.update_equipment_description("ASSET-CODE", "Updated description")
     client.update_equipment_hostname("ASSET-CODE", "new-hostname")
     
-    # Delete equipment
-    client.delete_equipment("ASSET-CODE")
+    # Make asset out of service
+    client.update_equipment_outOfService("ASSET-CODE", True)
 ```
 
 ### Methods
@@ -72,11 +72,6 @@ with InforEAM("username", "password") as client:
 - `update_equipment_status(equipment_code: str, status: str)` - Update the statusDesc of the equipment
 - `update_equipment_outOfService(equipment_code: str, out_of_service: bool)` - Update the outOfService status (boolean) of the equipment
 - `update_equipment_position(equipment_code: str, position_code: str)` - Update the hierarchyPositionCode of the equipment
-
-## DELETE
-
-- `delete_equipment(equipment_code: str)` - Delete the equipment/asset by the equipment code
-- `bulk_delete_equipment(equipment_codes: list[str])` - Bulk delete equipment by a list of equipment codes
 
 ## DATA MANIPULATION
 - `filter_equipment_info(info: EquipmentData) -> dict[str, str]` - Filter equipment data to relevant fields
