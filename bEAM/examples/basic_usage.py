@@ -29,3 +29,11 @@ with InforEAM("username", "password") as client:
     
     # Make asset out of service
     client.update_equipment_outOfService("ASSET-CODE", True)
+
+    # Make multiple assets out of service and also update their operating systems.
+    client.bulk_update_equipment(["CODE1", "CODE2", "CODE3"],
+    {
+        "outOfService": True,
+        "customField": [{"code": "FC152", "value": "Red Hat Enterprise Linux"}]
+    }
+    )

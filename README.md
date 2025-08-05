@@ -47,6 +47,14 @@ with InforEAM("username", "password") as client:
     
     # Make asset out of service
     client.update_equipment_outOfService("ASSET-CODE", True)
+
+    # Make multiple assets out of service and also update their operating systems.
+    client.bulk_update_equipment(["CODE1", "CODE2", "CODE3"],
+    {
+        "outOfService": True,
+        "customField": [{"code": "FC152", "value": "Red Hat Enterprise Linux"}]
+    }
+    )
 ```
 
 ### Methods
@@ -76,6 +84,7 @@ with InforEAM("username", "password") as client:
 - `bulk_update_equipment(equipment_codes: list[str], update: dict)` - Update multiple fields to multiple assets.
 
 ## DATA MANIPULATION
+
 - `filter_equipment_info(info: EquipmentData) -> dict[str, str]` - Filter equipment data to relevant fields
 - `filter_bulk_equipment_info(bulk_info: list[EquipmentData]) -> list[dict[str, str]]` - Filter bulk equipment data from the bulk_get_equipment method
 
