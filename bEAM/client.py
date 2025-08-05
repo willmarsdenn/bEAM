@@ -277,6 +277,21 @@ class InforEAM:
             logger.error("Failed to update equipment position: %s", e)
             raise
 
+    def update_equipment_custom(self: Self, equipment_code: str, custom_fields: list[dict]) -> None:
+        """Update custom fields of the equipment."""
+        try:
+            if not isinstance(custom_fields, list):
+                raise ValueError("custom_fields must be a list of dictionaries.")
+            
+            data = {"customField": custom_fields}
+            response = self.client.put(f"{equipment_code}", json=data)
+            logger.info("Updating equipment custom fields: %s", equipment_code)
+            logger.debug("Request body:\n%s", data)
+            response.raise_for_status()
+        except Exception as e:
+            logger.error("Failed to update equipment custom fields: %s", e)
+            raise
+
     def bulk_update_equipment(self: Self, equipment_codes: list[str], update: dict) -> None:
         """Bulk update equipment: applies the same update body to all equipment codes."""
         try:
