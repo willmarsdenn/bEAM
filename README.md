@@ -2,6 +2,10 @@
 
 A simple Python library for InforEAM equipment operations at CERN, hopefully used alongside LandyBee.
 
+***DELETE METHODS DO NOT WORK AT THE MOMENT TO MY KNOWLEDGE DUE TO MY LACK OF PERMISSIONS*** 
+
+Any questions or feedback (william.edward.marsden@cern.ch) or (will.marsden@stfc.ac.uk)
+
 ## Installation
 
 ```bash
@@ -13,29 +17,70 @@ pip install -e .
 ```python
 from bEAM import InforEAM
 
-# Get equipment information using the context manager
+# Initialize with authentication
 with InforEAM("username", "password") as client:
+    # Get single equipment
     equipment = client.get_equipment("HCCWOHP809-H3000011")
     print(equipment["description"])
-
-# Filter equipment to show only relevant fields
-filtered = client.filter_equipment_info(equipment)
-
-# Close the client
-client.close()
+    
+    # Get multiple equipment at once
+    equipment_list = client.bulk_get_equipment(["CODE1", "CODE2", "CODE3"])
+    
+    # Filter equipment to show only relevant fields
+    filtered = client.filter_equipment_info(equipment)
+    
+    # Create new equipment
+    new_asset = {
+        "code": "NEW-ASSET-001",
+        "description": "New Test Asset",
+        "typeCode": "A",
+        "statusCode": "I",
+        "classCode": "CCSS02",
+        "departmentCode": "CCIA",
+        "organization": "*"
+    }
+    created_code = client.create_equipment(new_asset)
+    
+    # Update equipment
+    client.update_equipment_description("ASSET-CODE", "Updated description")
+    client.update_equipment_hostname("ASSET-CODE", "new-hostname")
+    
+    # Delete equipment
+    client.delete_equipment("ASSET-CODE")
 ```
-
-## API
-
-### InforEAM(username=None, password=None)
-
-Creates a new InforEAM client.
 
 ### Methods
 
-- `get_equipment(equipment_code: str)` - Get equipment by code
-- `filter_equipment_info(info: dict)` - Filter equipment data to relevant fields
-- `close()` - Close the HTTP client (If not using the context manager)
+## GET 
+
+- `get_equipment(equipment_code: str) -> EquipmentData` - Get equipment information by code
+- `bulk_get_equipment(equipment_codes: list[str]) -> list[EquipmentData]` - Get equipment information for multiple equipment codes using the bulk API
+
+## POST (CREATE)
+
+- `create_equipment(new_asset: dict) -> str` - Create a new equipment/asset, returns the equipment code
+- `bulk_create_equipment(new_assets: list[dict]) -> list[str]` - Bulk create equipment from a list of dictionaries, returns list of equipment codes
+
+## PUT (UPDATE)
+
+- `update_equipment_code(equipment_code: str, new_code: str)` - Update the equipment code
+- `update_equipment_description(equipment_code: str, description: str)` - Update the description of the equipment
+- `update_equipment_os(equipment_code: str, os: str)` - Update the OS of the equipment
+- `update_equipment_hostname(equipment_code: str, hostname: str)` - Update the hostname of the equipment
+- `update_equipment_mac_address(equipment_code: str, mac_address: str)` - Update the MAC address of the equipment
+- `update_equipment_alias(equipment_code: str, alias: str)` - Update the alias of the equipment
+- `update_equipment_status(equipment_code: str, status: str)` - Update the statusDesc of the equipment
+- `update_equipment_outOfService(equipment_code: str, out_of_service: bool)` - Update the outOfService status (boolean) of the equipment
+- `update_equipment_position(equipment_code: str, position_code: str)` - Update the hierarchyPositionCode of the equipment
+
+## DELETE
+
+- `delete_equipment(equipment_code: str)` - Delete the equipment/asset by the equipment code
+- `bulk_delete_equipment(equipment_codes: list[str])` - Bulk delete equipment by a list of equipment codes
+
+## DATA MANIPULATION
+- `filter_equipment_info(info: EquipmentData) -> dict[str, str]` - Filter equipment data to relevant fields
+- `filter_bulk_equipment_info(bulk_info: list[EquipmentData]) -> list[dict[str, str]]` - Filter bulk equipment data from the bulk_get_equipment method
 
 ## Examples
 
