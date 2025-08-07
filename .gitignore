@@ -35,3 +35,6 @@ MANIFEST
 # OS
 .DS_Store
 Thumbs.db
+
+# Test files (not PyTest)
+bEAM/tests/test.py
