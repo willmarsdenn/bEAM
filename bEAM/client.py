@@ -210,7 +210,7 @@ class InforEAM:
             logger.error("Error searching equipment by model: %s", e)
             raise
 
-    def search_equipment_by_serial(self: Self, serial: str, limit: int = 1, sort_desc: bool = True) -> list[EquipmentData]:
+    def search_equipment_by_serial(self: Self, serial: str, limit: int = 1, ContainsOrEqual: bool = True, sort_desc: bool = True) -> list[EquipmentData]:
         """Search for equipment by serial number."""
         if not self.authenticated:
             raise ValueError("Authentication required for search operations.")
@@ -221,7 +221,7 @@ class InforEAM:
             "rowCount": limit,
             "gridFilter": [{
                 "fieldName": "serialNumber",
-                "operator": "CONTAINS",
+                "operator": "CONTAINS" if ContainsOrEqual else "EQUALS",
                 "fieldValue": serial,
             }],
             "gridSort": [{

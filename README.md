@@ -48,7 +48,7 @@ with InforEAM("username", "password") as client:
     # Search for equipment
     equipment = client.search_equipment_by_hostname("new-hostname")
     results = client.search_equipment_by_model("HP ELITEDESK 800 G9 DESKTOP MI", limit=5)
-    
+
     ###### Returns "ITEM-2" ######
     client.generate_incremented_code("ITEM-1") == "ITEM-2"
     
@@ -93,10 +93,11 @@ with InforEAM("username", "password") as client:
 ## SEARCH
 
 - `search_equipment_by_model(model: str, limit: int = 1, sort_desc: bool = True) -> list[EquipmentData]` - Search for equipment by model name
+- `search_equipment_by_hostname(hostname: str) -> EquipmentData` - Search for equipment by hostname (searches both position and alias fields)
+- `search_equipment_by_serial(serial: str, limit: int = 1, ContainsOrEqual: bool = True, sort_desc: bool = True) -> list[EquipmentData]` - Search for equipment by serial number (CONTAINS or EQUALS)
 - `get_latest_asset_by_model(model: str) -> EquipmentData` - Get the most recently created asset with the specified model
 - `generate_incremented_code(base_code: str) -> str` - Generate a new incremented asset code based on the base code
 - `get_next_asset_code_by_model(model: str) -> str` - Get the next available asset code for a given model
-- `search_equipment_by_hostname(hostname: str) -> EquipmentData` - Search for equipment by hostname (searches both position and alias fields)
 
 ## DATA MANIPULATION
 
