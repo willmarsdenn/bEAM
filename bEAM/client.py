@@ -210,41 +210,60 @@ class InforEAM:
             logger.error("Error searching equipment by model: %s", e)
             raise
 
+    def search_equipment_by_serial(self: Self, serial: str, limit: int = 1, sort_desc: bool = True) -> list[EquipmentData]:
+        """Search for equipment by serial number."""
+        if not self.authenticated:
+            raise ValueError("Authentication required for search operations.")
+            
+        grid_url = "https://cmmsx.cern.ch/WSHub/REST/apis/grids/OSOBJA/data"
 
-    def get_latest_asset_by_model(self: Self, model: str) -> EquipmentData:
-        """Get the most recently created asset with the specified model."""
-        results = self.search_equipment_by_model(model, limit=1, sort_desc=True)
+        grid_request = {
+            "rowCount": limit,
+            "gridFilter": [{
+                "fieldName": "serialNumber",
+                "operator": "CONTAINS",
+                "fieldValue": serial,
+            }],
+            "gridSort": [{
+                "sortBy": "equipmentno",
+                "sortType": "DESC" if sort_desc else "ASC",
+            }],
+        }
         
-        if not results:
-            raise ValueError(f"No asset with model '{model}' exists yet. "
-                           "An initial asset needs to be manually created first.")
-        
-        return results[0]
+        try:
+            response = self.client.post(grid_url, json=grid_request)
+            response.raise_for_status()
+            response_data = response.json()
 
+            logger.debug("Search by serial response: %s", response_data)
 
-    def generate_incremented_code(self: Self, base_code: str) -> str:
-        """Generate a new incremented asset code based on the base code."""
-        ending_digits_pattern = r"^(.+?)(\d+)$"
-        
-        match = re.match(ending_digits_pattern, base_code)
-        if not match:
-            raise ValueError(f"The asset code '{base_code}' does not end in "
-                           "a number, making it impossible to increment.")
+            if "data" not in response_data:
+                logger.warning("No equipment found with serial: %s", serial)
+                return []
+                
+            results = response_data["data"]
+            if not results:
+                logger.warning("No equipment found with serial: %s", serial)
+                return []
+                
+            equipment_list = []
+            for item in results:
+                equipment_code = item.get("equipmentno", "")
+                if equipment_code:
+                    equipment_data = self.get_equipment(equipment_code)
+                    equipment_list.append(equipment_data)
 
-        prefix = match.group(1)
-        ending_digits = match.group(2)
-        
-        incremented_number = int(ending_digits) + 1
-        new_ending = str(incremented_number).zfill(len(ending_digits))
-        
-        return prefix + new_ending
-
-
-    def get_next_asset_code_by_model(self: Self, model: str) -> str:
-        """Get the next available asset code for a given model."""
-        latest_asset = self.get_latest_asset_by_model(model)
-        latest_code = latest_asset["code"]
-        return self.generate_incremented_code(latest_code)
+            logger.info("Found %d equipment with serial: %s", len(equipment_list), serial)
+            return equipment_list
+            
+        except httpx.HTTPStatusError as e:
+            logger.error("Failed to search equipment by serial: %s", e)
+            if e.response is not None:
+                logger.error("Response content: %s", e.response.text)
+            raise
+        except Exception as e:
+            logger.error("Error searching equipment by serial: %s", e)
+            raise
 
 
     def search_equipment_by_hostname(self: Self, hostname: str) -> EquipmentData:
@@ -298,6 +317,42 @@ class InforEAM:
         except Exception as e:
             logger.error("Error searching equipment by hostname: %s", e)
             raise
+
+
+    def get_latest_asset_by_model(self: Self, model: str) -> EquipmentData:
+        """Get the most recently created asset with the specified model."""
+        results = self.search_equipment_by_model(model, limit=1, sort_desc=True)
+        
+        if not results:
+            raise ValueError(f"No asset with model '{model}' exists yet. "
+                           "An initial asset needs to be manually created first.")
+        
+        return results[0]
+
+
+    def generate_incremented_code(self: Self, base_code: str) -> str:
+        """Generate a new incremented asset code based on the base code."""
+        ending_digits_pattern = r"^(.+?)(\d+)$"
+        
+        match = re.match(ending_digits_pattern, base_code)
+        if not match:
+            raise ValueError(f"The asset code '{base_code}' does not end in "
+                           "a number, making it impossible to increment.")
+
+        prefix = match.group(1)
+        ending_digits = match.group(2)
+        
+        incremented_number = int(ending_digits) + 1
+        new_ending = str(incremented_number).zfill(len(ending_digits))
+        
+        return prefix + new_ending
+
+
+    def get_next_asset_code_by_model(self: Self, model: str) -> str:
+        """Get the next available asset code for a given model."""
+        latest_asset = self.get_latest_asset_by_model(model)
+        latest_code = latest_asset["code"]
+        return self.generate_incremented_code(latest_code)
 
 
 

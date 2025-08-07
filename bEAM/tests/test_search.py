@@ -32,6 +32,11 @@ def test_search_equipment_by_model():
     results = client.search_equipment_by_model("HP ELITEDESK 800 G9 DESKTOP MI", limit=5)
     assert isinstance(results, list)
 
+def test_search_equipment_by_serial_number():
+    """Test searching equipment by serial number."""
+    results = client.search_equipment_by_serial("RJ00A6003823")
+    assert isinstance(results, list)
+
 def test_search_equipment_by_hostname():
     """Test searching equipment by hostname."""
     try:
