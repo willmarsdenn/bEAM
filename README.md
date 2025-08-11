@@ -26,6 +26,9 @@ with InforEAM("username", "password") as client:
     # Get multiple equipment at once
     equipment_list = client.bulk_get_equipment(["CODE1", "CODE2", "CODE3"])
     
+    # Get equipment with auto-increment (from CODE1 to CODE10)
+    equipment_range = client.bulk_get_equipment(["CODE1"], auto_increment=True, last_code="CODE10")
+    
     # Filter equipment to show only relevant fields
     filtered = client.filter_equipment_info(equipment)
     
@@ -55,13 +58,17 @@ with InforEAM("username", "password") as client:
     # Make asset out of service
     client.update_equipment_outOfService("ASSET-CODE", True)
 
-    # Make multiple assets out of service and also update their operating systems.
-    client.bulk_update_equipment(["CODE1", "CODE2", "CODE3"],
-    {
-        "outOfService": True,
-        "customField": [{"code": "FC152", "value": "Red Hat Enterprise Linux"}]
-    }
-    )
+    # Make multiple assets out of service and update their operating systems
+    updates = [
+        {"code": "CODE1", "outOfService": True, "customField": [{"code": "FC152", "value": "Red Hat Enterprise Linux"}]},
+        {"code": "CODE2", "outOfService": True, "customField": [{"code": "FC152", "value": "Red Hat Enterprise Linux"}]},
+        {"code": "CODE3", "outOfService": True, "customField": [{"code": "FC152", "value": "Red Hat Enterprise Linux"}]}
+    ]
+    client.bulk_update_equipment(updates)
+    
+    # Update multiple assets with auto-increment (from CODE1 to CODE10)
+    base_update = {"outOfService": True, "customField": [{"code": "FC152", "value": "Red Hat Enterprise Linux"}]}
+    client.bulk_update_equipment([{"code": "CODE1", **base_update}], auto_increment=True, last_code="CODE10")
 ```
 
 ### Methods
@@ -69,12 +76,12 @@ with InforEAM("username", "password") as client:
 ## GET 
 
 - `get_equipment(equipment_code: str) -> EquipmentData` - Get equipment information by code
-- `bulk_get_equipment(equipment_codes: list[str]) -> list[EquipmentData]` - Get equipment information for multiple equipment codes using the bulk API
+- `bulk_get_equipment(equipment_codes: list[str], auto_increment: bool = False, last_code: str = "") -> list[EquipmentData]` - Get equipment information for multiple equipment codes using the bulk API. Set `auto_increment=True` to automatically increment from the first code to `last_code`
 
 ## POST (CREATE)
 
 - `create_equipment(new_asset: dict) -> str` - Create a new equipment/asset, returns the equipment code
-- `bulk_create_equipment(new_assets: list[dict]) -> list[str]` - Bulk create equipment from a list of dictionaries, returns list of equipment codes
+- `bulk_create_equipment(new_assets: list[dict], auto_increment: bool = False) -> list[str]` - Bulk create equipment from a list of dictionaries, returns list of equipment codes. Set `auto_increment=True` to automatically increment codes from the first asset
 
 ## PUT (UPDATE)
 
@@ -87,8 +94,8 @@ with InforEAM("username", "password") as client:
 - `update_equipment_status(equipment_code: str, status: str)` - Update the statusDesc of the equipment
 - `update_equipment_outOfService(equipment_code: str, out_of_service: bool)` - Update the outOfService status (boolean) of the equipment
 - `update_equipment_position(equipment_code: str, position_code: str)` - Update the hierarchyPositionCode of the equipment
-- `update_equipment_custom(equipment_code: str, custom_fields: list[dict])` - Update a singular asset with multiple fields.
-- `bulk_update_equipment(equipment_codes: list[str], update: dict)` - Update multiple fields to multiple assets.
+- `update_equipment_custom(equipment_code: str, custom_fields: list[dict])` - Update custom fields of the equipment
+- `bulk_update_equipment(updates: list[dict], auto_increment: bool = False, last_code: str = "") -> list[EquipmentData]` - Update multiple assets with a list of update dictionaries. Set `auto_increment=True` to automatically increment from the first code to `last_code`
 
 ## SEARCH
 

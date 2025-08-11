@@ -35,3 +35,34 @@ def test_create_asset():
     
     assert created_asset_code == asset_code
     assert isinstance(created_asset_code, str)
+
+def test_bulk_create_assets_with_autoincrement():
+    """Test bulk creating assets."""
+    timestamp = int(time.time())
+    asset_codes = [f"TEST-ASSET-{timestamp}-{i}" for i in range(1, 2)]
+
+    new_assets = [
+        {
+            "code": asset_code,
+            "description": f"Bulk Test Asset {i}",
+            "typeCode": "A",
+            "typeDesc": "Asset",
+            "statusCode": "I",
+            "statusDesc": "Installed",
+            "classCode": "CCSS02",
+            "classDesc": "Consoles",
+            "departmentCode": "CCIA",
+            "model": "Test Model For Bulk Creation",
+            "serialNumber": "SN-123456789",
+            "organization": "*",
+            "customField": [{
+                "code": "VCF00037",
+                "value": "00:11:22:33:44:55",
+            }],
+        } for i, asset_code in enumerate(asset_codes, start=1)
+    ]
+
+    created_codes = client.bulk_create_equipment(True, new_assets)
+
+    assert len(created_codes) == len(asset_codes)
+    assert all(code in asset_codes for code in created_codes)

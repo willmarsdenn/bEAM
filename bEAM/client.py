@@ -116,8 +116,13 @@ class InforEAM:
             raise
 
 
-    def bulk_get_equipment(self: Self, equipment_codes: list[str]) -> list[EquipmentData]:
-        """Get equipment information for multiple equipment codes using the bulk API."""
+    def bulk_get_equipment(self: Self, equipment_codes: list[str], auto_increment: bool = False, last_code: str = "") -> list[EquipmentData]:
+        """Get equipment information for multiple equipment codes using the bulk API.
+
+        Set auto-increment to true to automatically increment to the next code, until the last code is reached.
+
+        response = client.bulk_get_equipment(["TEST-ASSET-001"], auto_increment=True, last_code="TEST-ASSET-010")
+        """
         if not equipment_codes:
             raise ValueError("equipment_codes must be a list of equipment codes.")
             
@@ -126,6 +131,23 @@ class InforEAM:
         codes_param = ",".join(equipment_codes)
         
         try:
+
+            if auto_increment:
+                if not last_code:
+                    raise ValueError("last_code must be provided when auto_increment is True.")
+                
+                incremented_codes = []
+                current_code = self.generate_incremented_code(equipment_codes[0])
+                while current_code != last_code:
+                    incremented_codes.append(current_code)
+                    current_code = self.generate_incremented_code(current_code)
+                    incremented_codes.append(last_code)
+
+                codes_param = ",".join(incremented_codes)
+                codes_param = equipment_codes[0] + "," + codes_param
+                logger.info("Using incremented codes for bulk API: %s", codes_param)
+                logger.debug("Last code for increment: %s", last_code)
+
             response = self.client.get(f"list/{codes_param}")
             logger.debug("Bulk equipment data retrieved: %s", response.json())
             response.raise_for_status()
@@ -493,19 +515,63 @@ class InforEAM:
             logger.error("Failed to update equipment custom fields: %s", e)
             raise
 
-    def bulk_update_equipment(self: Self, equipment_codes: list[str], update: dict) -> None:
-        """Bulk update equipment: applies the same update body to all equipment codes."""
+    def bulk_update_equipment(self: Self, updates: list[dict], auto_increment: bool = False, last_code: str = "") -> list[EquipmentData]:
+        """Update equipment information for multiple equipment codes using the bulk API.
+        
+        Set auto-increment to true to automatically increment to the next code, until the last code is reached.
+        response = client.bulk_update_equipment([{"code": "TEST-ASSET-001", "description": "Updated Description"}], auto_increment=True, last_code="TEST-ASSET-010")
+        """
+        if not updates:
+            raise ValueError("Either equipment_codes or update must be provided.")
+
+        logger.info("Bulk updating equipment for %d codes using bulk API", len(updates))
+        
         try:
-            if not isinstance(equipment_codes, list) or not isinstance(update, dict):
-                raise ValueError("equipment_codes must be a list and update must be a dictionary.")
+            update_data = updates.copy() if updates else []
 
-            for code in equipment_codes:
-                self.client.put(f"{code}", json=update)
-                logger.info("Bulk updating equipment: %s with data: %s", code, update)
+            if auto_increment:
+                if not last_code:
+                    raise ValueError("last_code must be provided when auto_increment is True.")
 
-            logger.info("Bulk update completed for %d equipment codes.", len(equipment_codes))
-        except ValueError as e:
-            logger.error("Invalid input for bulk_update_equipment: %s", e)
+                incremented_codes = [updates[0]["code"]]
+                current_code = updates[0]["code"]
+
+                while current_code != last_code:
+                    current_code = self.generate_incremented_code(current_code)
+                    incremented_codes.append(current_code)
+
+                logger.info("Using incremented codes for bulk API: %s", incremented_codes)
+                logger.debug("Last code for increment: %s", last_code)
+
+                if len(update_data) == 1:
+                    base_update = update_data[0].copy()
+                    update_data = []
+                    for code in incremented_codes:
+                        item_update = base_update.copy()
+                        item_update["code"] = code
+                        update_data.append(item_update)
+                else:
+                    for i, item in enumerate(update_data):
+                        if i < len(incremented_codes):
+                            item["code"] = incremented_codes[i]
+            else:
+                logger.info("Auto-increment is disabled, using provided codes as is.")
+                for i, item in enumerate(update_data):
+                    if i < len(updates) and "code" not in item:
+                        item["code"] = updates[i]["code"]
+
+            logger.debug("Bulk updating equipment with data: %s", update_data)
+
+            response = self.client.put(f"list", json=update_data)
+            response.raise_for_status()
+            
+            response_data = response.json()
+
+            logger.info("Successfully updated %d equipment records", len(response_data.get("data", [])))
+            return response_data.get("data", [])
+
+        except Exception as e:
+            logger.error("Failed to bulk update equipment: %s", e)
             raise
 
 
@@ -539,23 +605,69 @@ class InforEAM:
                 logger.error("Response content: %s", e.response.text)
             raise
 
-    
-    def bulk_create_equipment(self: Self, new_assets: list[dict]) -> list[str]:
-        """Bulk create equipment from a list of dictionaries.
-        
+    def bulk_create_equipment(self: Self, new_assets: list[dict], auto_increment: bool = False) -> list[str]:
+        """Bulk create equipment from a list of dictionaries, set auto-increment to true to automatically increment from the first code in the dictionary.
+
         Returns a list of equipment codes for the created assets.
+
+        Required Fields:
+        {
+        "code": asset_code,
+        "description": "Test Asset for Creation",
+        "typeCode": "A",
+        "typeDesc": "Asset",
+        "statusCode": "I",
+        "statusDesc": "Installed",
+        "classCode": "CCSS02",
+        "classDesc": "Consoles",
+        "departmentCode": "CCIA",
+        "model": "Test Model",
+        "serialNumber": "SN-123456789",
+        "organization": "*",
+        "customField": [{
+            "code": "VCF00037",
+            "value": "00:11:22:33:44:55",
+        }],
+        }
         """
         try:
             if not isinstance(new_assets, list):
                 raise ValueError("new_assets must be a list of dictionaries.")
             
-            created_codes = []
-            for asset in new_assets:
-                code = self.create_equipment(asset)
-                created_codes.append(code)
+            if auto_increment:
+                if not new_assets or not isinstance(new_assets[0], dict):
+                    raise ValueError("new_assets must contain at least one dictionary with a 'code' field for auto-increment.")
+                
+                last_code = new_assets[0].get("code", "")
+                for code in new_assets:
+                    if not isinstance(code, dict) or "code" not in code:
+                        raise ValueError("Each item in new_assets must be a dictionary with a 'code' field.")
+                    code["code"] = self.generate_incremented_code(last_code)
+                    last_code = code["code"]
+
+                logger.info("Auto-incremented codes generated for %d assets.", len(new_assets))
+                logger.debug("Bulk creating equipment with auto-incremented codes: %s", new_assets)
+            else:
+                logger.info("Auto-increment is disabled, using provided codes as is.")
+                logger.debug("Bulk creating equipment with data: %s", new_assets)
             
+            response_data = self.client.post("list", json=new_assets).json()
+            all_codes = []
+
+            if "data" in response_data and "responseList" in response_data["data"]:
+                for item in response_data["data"]["responseList"]:
+                    if item.get("status") == "OK" and "response" in item:
+                        all_codes.append(item["response"])
+                    else:
+                        error_msg = item.get("errorMessage", "Unknown error")
+                        logger.warning("Failed to retrieve equipment: %s", error_msg)
+            else:
+                logger.error("Unexpected response structure: %s", response_data)
+                raise ValueError("Unexpected API response structure")
+            
+
             logger.info("Bulk create completed for %d assets.", len(new_assets))
-            return created_codes
+            return all_codes
         except ValueError as e:
             logger.error("Invalid input for bulk_create_equipment: %s", e)
             raise

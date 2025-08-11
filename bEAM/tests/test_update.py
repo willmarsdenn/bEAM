@@ -15,7 +15,15 @@ def test_update_equipment_position():
 def test_bulk_update_equipment():
     """Test bulk updating equipment."""
     response = client.bulk_update_equipment(
-        ["TEST-ASSET-WILL-001", "TEST-ASSET-WILL-002"],
-        {"outOfService": True}
+        [
+            {
+                "code": "HCCWOHP809-H3000011",
+                "outOfService": False    
+            },
+            {
+                "code": "HCCWOHP809-H3000008",
+                "outOfService": False
+            }
+        ]
     )
-    assert response is None
+    assert response is not None
