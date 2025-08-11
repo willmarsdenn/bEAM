@@ -767,7 +767,6 @@ class InforEAM:
                 
                 filtered_info["MAC Address"] = custom_field_map.get("VCF00037", "")
                 filtered_info["OS"] = custom_field_map.get("FC152", "")
-                filtered_info["Hostname"] = custom_field_map.get("FC126", "")
                 
                 results.append(filtered_info)
             
