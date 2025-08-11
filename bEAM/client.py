@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import csv
 import re
 from typing import TYPE_CHECKING, Self
 
@@ -60,62 +61,6 @@ class InforEAM:
             logger.error("Failed to get equipment %s: %s", equipment_code, e)
             raise
 
-
-    def filter_equipment_info(self: Self, info: EquipmentData) -> dict[str, str]:
-        """Filter equipment info to only interesting data."""
-        try:
-            desired_fields = ["code", "description", "classDesc", "statusDesc",
-                              "manufacturerCode", "serialNumber", "model",
-                              "hierarchyPositionCode", "hierarchyPositionDesc",
-                              "serialNumber", "departmentDesc", "stateDesc"]
-            desired_custom_fields = [
-                "VCF00037",  # MAC address
-                "FC152",  # OS
-                "FC126",  # Hostname
-            ]
-
-            logger.debug("Filtering equipment info: %s", info)
-            
-            filtered_info = {k: info.get(k, "") for k in desired_fields}
-
-            custom_fields = info.get("customField", [])
-            for field_code in desired_custom_fields:
-                field = next((f for f in custom_fields if f.get("code") == field_code), None)
-                if field:
-                    filtered_info[field.get("label", field_code)] = field.get("value", "")
-
-            return filtered_info
-        except Exception as e:
-            logger.error("Failed to filter equipment info: %s", e)
-            raise
-
-
-    def filter_bulk_equipment_info(self: Self, bulk_info: list[EquipmentData]) -> list[dict[str, str]]:
-        """Filter bulk equipment info to only interesting data."""
-        try:
-            results = []
-            for equipment in bulk_info:
-                custom_field_map = equipment.get("customFieldMap", {})
-                
-                desired_fields = ["code", "description", "classDesc", "statusDesc",
-                                  "manufacturerCode", "serialNumber", "model",
-                                  "hierarchyPositionCode", "hierarchyPositionDesc",
-                                  "departmentDesc", "stateDesc"]
-                
-                filtered_info = {k: equipment.get(k, "") for k in desired_fields}
-                
-                filtered_info["MAC Address"] = custom_field_map.get("VCF00037", "")
-                filtered_info["OS"] = custom_field_map.get("FC152", "")
-                filtered_info["Hostname"] = custom_field_map.get("FC126", "")
-                
-                results.append(filtered_info)
-            
-            return results
-        except Exception as e:
-            logger.error("Failed to filter bulk equipment info: %s", e)
-            raise
-
-
     def bulk_get_equipment(self: Self, equipment_codes: list[str], auto_increment: bool = False, last_code: str = "") -> list[EquipmentData]:
         """Get equipment information for multiple equipment codes using the bulk API.
 
@@ -141,10 +86,9 @@ class InforEAM:
                 while current_code != last_code:
                     incremented_codes.append(current_code)
                     current_code = self.generate_incremented_code(current_code)
-                    incremented_codes.append(last_code)
 
                 codes_param = ",".join(incremented_codes)
-                codes_param = equipment_codes[0] + "," + codes_param
+                codes_param = equipment_codes[0] + "," + codes_param + "," + last_code
                 logger.info("Using incremented codes for bulk API: %s", codes_param)
                 logger.debug("Last code for increment: %s", last_code)
 
@@ -172,6 +116,8 @@ class InforEAM:
         except Exception as e:
             logger.error("Failed to bulk get equipment: %s", e)
             raise
+
+
 
 
     ## SEARCH METHODS
@@ -672,8 +618,224 @@ class InforEAM:
             logger.error("Invalid input for bulk_create_equipment: %s", e)
             raise
         
+    def clone_equipment(self: Self, equipment_code: str, new_code: str, new_hostname: str, new_macAddress: str, new_serialNumber: str) -> EquipmentData:
+        """Clone an existing equipment/asset by code, with new MAC Address and Serial Number. Return the new equipment data."""
+        try:
+            existing_equipment = self.get_equipment(equipment_code)
+            logger.debug("Cloning equipment: %s", existing_equipment)
 
+            new_equipment = existing_equipment.copy()
+            new_equipment["code"] = new_code
+            new_equipment["description"] += " (Clone)"
+            new_equipment["serialNumber"] = new_serialNumber
+            new_equipment["customFieldMap"] = new_equipment.get("customFieldMap", {})
+            new_equipment["customFieldMap"]["VCF00037"] = new_macAddress
+            new_equipment["hierarchyPositionCode"] = new_hostname
+            
+
+            created_equipment = self.create_equipment(new_equipment)
+            created_equipment = new_equipment
+            logger.info("Equipment cloned successfully: %s", created_equipment["code"])
+            logger.debug("Created equipment data: %s", created_equipment)
+
+            return created_equipment
+        except Exception as e:
+            logger.error("Failed to clone equipment: %s", e)
+            raise
+
+
+
+
+    ## EXPORT METHODS
+
+
+
+
+    def export_to_csv(self: Self, equipment_data: list[EquipmentData] | EquipmentData, filename: str, skip_empty_rows: bool = True) -> None:
+        """Export equipment data to a CSV file."""
+        import csv
         
+        if isinstance(equipment_data, dict):
+            equipment_data = [equipment_data]
+        
+        if not equipment_data:
+            logger.warning("No equipment data to export.")
+            return
+        
+        try:
+            with open(filename, mode='w', newline='', encoding='utf-8') as csvfile:
+                fieldnames = list(equipment_data[0].keys())
+                writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
+                
+                writer.writeheader()
+                rows_written = 0
+                
+                for item in equipment_data:
+                    if skip_empty_rows and not any(str(value).strip() for value in item.values()):
+                        continue
+                    
+                    writer.writerow(item)
+                    rows_written += 1
+                    
+            logger.info("Equipment data exported to %s successfully. %d rows written (filtered %d empty rows).", 
+                       filename, rows_written, len(equipment_data) - rows_written)
+        except Exception as e:
+            logger.error("Failed to export equipment data to CSV: %s", e)
+            raise
+
+    def export_to_json(self: Self, equipment_data: list[EquipmentData] | EquipmentData, filename: str) -> None:
+        """Export equipment data to a JSON file."""
+        import json
+        
+        if isinstance(equipment_data, dict):
+            equipment_data = [equipment_data]
+        
+        if not equipment_data:
+            logger.warning("No equipment data to export.")
+            return
+        
+        try:
+            with open(filename, mode='w', encoding='utf-8') as jsonfile:
+                json.dump(equipment_data, jsonfile, indent=4)
+                
+            logger.info("Equipment data exported to %s successfully.", filename)
+        except Exception as e:
+            logger.error("Failed to export equipment data to JSON: %s", e)
+            raise
+
+    def export_to_sql(self: Self, equipment_data: list[EquipmentData] | EquipmentData, table_name: str) -> str:
+        """Export equipment data to an SQL insert statement."""
+        if isinstance(equipment_data, dict):
+            equipment_data = [equipment_data]
+            
+        if not equipment_data:
+            logger.warning("No equipment data to export.")
+            return ""
+        
+        sql_statements = []
+        for item in equipment_data:
+            columns = ', '.join(item.keys())
+            values = ', '.join("'" + str(value).replace("'", "''") + "'" for value in item.values())
+            sql_statements.append(f"INSERT INTO {table_name} ({columns}) VALUES ({values});")
+        
+        sql_script = '\n'.join(sql_statements)
+        logger.info("SQL export completed for %d records.", len(equipment_data))
+        return sql_script
+    
+    def filter_equipment_info(self: Self, info: EquipmentData) -> dict[str, str]:
+        """Filter equipment info to only interesting data."""
+        try:
+            desired_fields = ["code", "description", "classDesc", "statusDesc",
+                              "manufacturerCode", "serialNumber", "model",
+                              "hierarchyPositionCode", "hierarchyPositionDesc",
+                              "serialNumber", "departmentDesc", "stateDesc"]
+            desired_custom_fields = [
+                "VCF00037",  # MAC address
+                "FC152",  # OS
+                "FC126",  # Hostname
+            ]
+
+            logger.debug("Filtering equipment info: %s", info)
+            
+            filtered_info = {k: info.get(k, "") for k in desired_fields}
+
+            custom_fields = info.get("customField", [])
+            for field_code in desired_custom_fields:
+                field = next((f for f in custom_fields if f.get("code") == field_code), None)
+                if field:
+                    filtered_info[field.get("label", field_code)] = field.get("value", "")
+
+            return filtered_info
+        except Exception as e:
+            logger.error("Failed to filter equipment info: %s", e)
+            raise
+
+
+    def filter_bulk_equipment_info(self: Self, bulk_info: list[EquipmentData]) -> list[dict[str, str]]:
+        """Filter bulk equipment info to only interesting data."""
+        try:
+            results = []
+            for equipment in bulk_info:
+                custom_field_map = equipment.get("customFieldMap", {})
+                
+                desired_fields = ["code", "description", "classDesc", "statusDesc",
+                                  "manufacturerCode", "serialNumber", "model",
+                                  "hierarchyPositionCode", "hierarchyPositionDesc",
+                                  "departmentDesc", "stateDesc"]
+                
+                filtered_info = {k: equipment.get(k, "") for k in desired_fields}
+                
+                filtered_info["MAC Address"] = custom_field_map.get("VCF00037", "")
+                filtered_info["OS"] = custom_field_map.get("FC152", "")
+                filtered_info["Hostname"] = custom_field_map.get("FC126", "")
+                
+                results.append(filtered_info)
+            
+            return results
+        except Exception as e:
+            logger.error("Failed to filter bulk equipment info: %s", e)
+            raise
+
+    def filter_equipment_custom(self: Self, equipment: EquipmentData | list[EquipmentData], custom_fields: list[str]) -> EquipmentData | list[EquipmentData]:
+        """Filter desired fields of the equipment data, including custom fields (e.g., 'VCF00037')."""
+        try:
+            if not isinstance(custom_fields, list):
+                raise ValueError("custom_fields must be a list of desired fields to be filtered.")
+
+            def extract_fields(item):
+                filtered_info: EquipmentData = {}
+                for field in custom_fields:
+                    if field in item:
+                        filtered_info[field] = item.get(field, "")
+                if "customField" in item and isinstance(item["customField"], list):
+                    for field in custom_fields:
+                        custom = next((f for f in item["customField"] if f.get("code") == field), None)
+                        if custom:
+                            filtered_info[field] = custom.get("value", "")
+                if "customFieldMap" in item and isinstance(item["customFieldMap"], dict):
+                    for field in custom_fields:
+                        if field in item["customFieldMap"]:
+                            filtered_info[field] = item["customFieldMap"][field]
+                return filtered_info
+
+            if isinstance(equipment, list):
+                return [extract_fields(item) for item in equipment]
+            else:
+                return extract_fields(equipment)
+        except Exception as e:
+            logger.error("Failed to filter equipment custom fields: %s", e)
+            raise
+
+
+
+
+    ## IMPORT METHODS
+
+
+
+    def import_from_csv(self: Self, filename: str) -> list[EquipmentData]:
+        """Import equipment data from a CSV file."""
+        try:
+            with open(filename, mode='r', encoding='utf-8') as csvfile:
+                reader = csv.DictReader(csvfile)
+                equipment_data = [row for row in reader if any(row.values())]
+            return equipment_data
+        except Exception as e:
+            logger.error("Failed to import equipment data from CSV: %s", e)
+            raise
+
+    def import_from_json(self: Self, filename: str) -> list[EquipmentData]:
+        """Import equipment data from a JSON file."""
+        try:
+            with open(filename, mode='r', encoding='utf-8') as jsonfile:
+                equipment_data = json.load(jsonfile)
+            return equipment_data
+        except Exception as e:
+            logger.error("Failed to import equipment data from JSON: %s", e)
+            raise
+
+
+
 
     ## CONTEXT MANAGER METHODS
 

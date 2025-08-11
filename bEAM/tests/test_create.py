@@ -66,3 +66,14 @@ def test_bulk_create_assets_with_autoincrement():
 
     assert len(created_codes) == len(asset_codes)
     assert all(code in asset_codes for code in created_codes)
+
+def test_clone_equipment():
+    """Test cloning an existing equipment."""
+    original_code = "HCCWOHP809-H3000011"
+    clone_code = client.clone_equipment(original_code, "CLONE-HCCWOHP809-H3000011", "CWE-774-TST90", "00:11:22:33:44:55", "SN/123456789")
+    
+    cloned_equipment = clone_code
+    assert cloned_equipment["code"] == clone_code["code"]
+    assert cloned_equipment["hierarchyPositionCode"] == "CWE-774-TST90"
+    assert cloned_equipment["customField"][9]["value"] == "00:11:22:33:44:55"
+    assert cloned_equipment["serialNumber"] == "SN/123456789"
