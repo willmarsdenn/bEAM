@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+
+
 import json
 import csv
 import re
@@ -10,7 +12,7 @@ from typing import TYPE_CHECKING, Self
 import httpx
 import logging
 
-logging.basicConfig(level=logging.INFO)
+logging.basicConfig(level=logging.WARNING)
 logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
