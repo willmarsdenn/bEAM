@@ -12,11 +12,13 @@ from typing import TYPE_CHECKING, Self
 import httpx
 import logging
 
-logging.basicConfig(level=logging.ERROR)
+logging.basicConfig(level=logging.CRITICAL)
 logger = logging.getLogger(__name__)
 
-logging.getLogger("httpx").setLevel(logging.ERROR)
-logging.getLogger("urllib3").setLevel(logging.ERROR)
+logging.getLogger("httpx").setLevel(logging.CRITICAL)
+logging.getLogger("urllib3").setLevel(logging.CRITICAL)
+
+logging.getLogger("httpx").propagate = False
 
 if TYPE_CHECKING:
     from .types import *  # noqa: F403
