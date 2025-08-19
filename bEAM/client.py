@@ -70,8 +70,6 @@ class InforEAM:
         """
         if not equipment_codes:
             raise ValueError("equipment_codes must be a list of equipment codes.")
-            
-        logger.info("Bulk getting equipment for %d codes using bulk API", len(equipment_codes))
         
         codes_param = ",".join(equipment_codes)
         
@@ -89,7 +87,6 @@ class InforEAM:
 
                 codes_param = ",".join(incremented_codes)
                 codes_param = equipment_codes[0] + "," + codes_param + "," + last_code
-                logger.info("Using incremented codes for bulk API: %s", codes_param)
                 logger.debug("Last code for increment: %s", last_code)
 
             response = self.client.get(f"list/{codes_param}")
@@ -110,7 +107,6 @@ class InforEAM:
                 logger.error("Unexpected response structure: %s", response_data)
                 raise ValueError("Unexpected API response structure")
                 
-            logger.info("Successfully retrieved %d equipment records", len(results))
             return results
             
         except Exception as e:
@@ -166,7 +162,6 @@ class InforEAM:
                     equipment_data = self.get_equipment(equipment_code)
                     equipment_list.append(equipment_data)
             
-            logger.info("Found %d equipment with model: %s", len(equipment_list), model)
             return equipment_list
             
         except httpx.HTTPStatusError as e:
@@ -221,7 +216,6 @@ class InforEAM:
                     equipment_data = self.get_equipment(equipment_code)
                     equipment_list.append(equipment_data)
 
-            logger.info("Found %d equipment with serial: %s", len(equipment_list), serial)
             return equipment_list
             
         except httpx.HTTPStatusError as e:
@@ -335,7 +329,6 @@ class InforEAM:
         try:
             data = {"code": new_code}
             response = self.client.put(f"{equipment_code}", json=data)
-            logger.info("Updating equipment code: %s to %s", equipment_code, new_code)
             logger.debug("Request body:\n%s", data)
             response.raise_for_status()
         except Exception as e:
@@ -348,7 +341,6 @@ class InforEAM:
         try:
             data = {"customField": [{"code": "FC152", "value": os}]}
             response = self.client.put(f"{equipment_code}", json=data)
-            logger.info("Updating equipment OS: %s to %s", equipment_code, os)
             logger.debug("Request body:\n%s", data)
             response.raise_for_status()
         except Exception as e:
@@ -361,7 +353,6 @@ class InforEAM:
         try:
             data = {"customField": [{"code": "FC126", "value": hostname}]}
             response = self.client.put(f"{equipment_code}", json=data)
-            logger.info("Updating equipment hostname: %s to %s", equipment_code, hostname)
             logger.debug("Request body:\n%s", data)
             response.raise_for_status()
         except Exception as e:
@@ -374,7 +365,6 @@ class InforEAM:
         try:
             data = {"description": description}
             response = self.client.put(f"{equipment_code}", json=data)
-            logger.info("Updating equipment description: %s to %s", equipment_code, description)
             logger.debug("Request body:\n%s", data)
             response.raise_for_status()
         except Exception as e:
@@ -387,7 +377,6 @@ class InforEAM:
         try:
             data = {"customField": [{"code": "VCF00037", "value": mac_address}]}
             response = self.client.put(f"{equipment_code}", json=data)
-            logger.info("Updating equipment MAC address: %s to %s", equipment_code, mac_address)
             logger.debug("Request body:\n%s", data)
             response.raise_for_status()
         except Exception as e:
@@ -400,7 +389,6 @@ class InforEAM:
         try:
             data = {"alias": alias}
             response = self.client.put(f"{equipment_code}", json=data)
-            logger.info("Updating equipment alias: %s to %s", equipment_code, alias)
             logger.debug("Request body:\n%s", data)
             response.raise_for_status()
         except Exception as e:
@@ -413,7 +401,6 @@ class InforEAM:
         try:
             data = {"statusDesc": status}
             response = self.client.put(f"{equipment_code}", json=data)
-            logger.info("Updating equipment status: %s to %s", equipment_code, status)
             logger.debug("Request body:\n%s", data)
             response.raise_for_status()
         except Exception as e:
@@ -439,7 +426,6 @@ class InforEAM:
         try:
             data = {"hierarchyPositionCode": position_code}
             response = self.client.put(f"{equipment_code}", json=data)
-            logger.info("Updating equipment position: %s to %s", equipment_code, position_code)
             logger.debug("Request body:\n%s", data)
             response.raise_for_status()
         except Exception as e:
@@ -454,7 +440,6 @@ class InforEAM:
             
             data = {"customField": custom_fields}
             response = self.client.put(f"{equipment_code}", json=data)
-            logger.info("Updating equipment custom fields: %s", equipment_code)
             logger.debug("Request body:\n%s", data)
             response.raise_for_status()
         except Exception as e:
@@ -470,8 +455,6 @@ class InforEAM:
         if not updates:
             raise ValueError("Either equipment_codes or update must be provided.")
 
-        logger.info("Bulk updating equipment for %d codes using bulk API", len(updates))
-        
         try:
             update_data = updates.copy() if updates else []
 
@@ -486,7 +469,6 @@ class InforEAM:
                     current_code = self.generate_incremented_code(current_code)
                     incremented_codes.append(current_code)
 
-                logger.info("Using incremented codes for bulk API: %s", incremented_codes)
                 logger.debug("Last code for increment: %s", last_code)
 
                 if len(update_data) == 1:
@@ -501,7 +483,6 @@ class InforEAM:
                         if i < len(incremented_codes):
                             item["code"] = incremented_codes[i]
             else:
-                logger.info("Auto-increment is disabled, using provided codes as is.")
                 for i, item in enumerate(update_data):
                     if i < len(updates) and "code" not in item:
                         item["code"] = updates[i]["code"]
@@ -513,7 +494,6 @@ class InforEAM:
             
             response_data = response.json()
 
-            logger.info("Successfully updated %d equipment records", len(response_data.get("data", [])))
             return response_data.get("data", [])
 
         except Exception as e:
@@ -591,10 +571,8 @@ class InforEAM:
                     code["code"] = self.generate_incremented_code(last_code)
                     last_code = code["code"]
 
-                logger.info("Auto-incremented codes generated for %d assets.", len(new_assets))
                 logger.debug("Bulk creating equipment with auto-incremented codes: %s", new_assets)
             else:
-                logger.info("Auto-increment is disabled, using provided codes as is.")
                 logger.debug("Bulk creating equipment with data: %s", new_assets)
             
             response_data = self.client.post("list", json=new_assets).json()
@@ -611,8 +589,6 @@ class InforEAM:
                 logger.error("Unexpected response structure: %s", response_data)
                 raise ValueError("Unexpected API response structure")
             
-
-            logger.info("Bulk create completed for %d assets.", len(new_assets))
             return all_codes
         except ValueError as e:
             logger.error("Invalid input for bulk_create_equipment: %s", e)
@@ -635,7 +611,6 @@ class InforEAM:
 
             created_equipment = self.create_equipment(new_equipment)
             created_equipment = new_equipment
-            logger.info("Equipment cloned successfully: %s", created_equipment["code"])
             logger.debug("Created equipment data: %s", created_equipment)
 
             return created_equipment
@@ -677,8 +652,6 @@ class InforEAM:
                     writer.writerow(item)
                     rows_written += 1
                     
-            logger.info("Equipment data exported to %s successfully. %d rows written (filtered %d empty rows).", 
-                       filename, rows_written, len(equipment_data) - rows_written)
         except Exception as e:
             logger.error("Failed to export equipment data to CSV: %s", e)
             raise
@@ -698,7 +671,6 @@ class InforEAM:
             with open(filename, mode='w', encoding='utf-8') as jsonfile:
                 json.dump(equipment_data, jsonfile, indent=4)
                 
-            logger.info("Equipment data exported to %s successfully.", filename)
         except Exception as e:
             logger.error("Failed to export equipment data to JSON: %s", e)
             raise
@@ -719,7 +691,6 @@ class InforEAM:
             sql_statements.append(f"INSERT INTO {table_name} ({columns}) VALUES ({values});")
         
         sql_script = '\n'.join(sql_statements)
-        logger.info("SQL export completed for %d records.", len(equipment_data))
         return sql_script
     
     def filter_equipment_info(self: Self, info: EquipmentData) -> dict[str, str]:
